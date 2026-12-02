@@ -129,6 +129,11 @@ namespace VClicker
         [DllImport("kernel32.dll")]
         internal static extern bool Beep(uint frequency, uint durationMs);
 
+        internal const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+
+        [DllImport("user32.dll")]
+        internal static extern bool SystemParametersInfo(uint action, uint param, ref int value, uint winIni);
+
         [DllImport("winmm.dll")]
         internal static extern uint timeBeginPeriod(uint milliseconds);
 

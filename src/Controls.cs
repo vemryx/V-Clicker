@@ -1012,6 +1012,15 @@ namespace VClicker
         internal string Highlight => highlight;
         internal string Message => message;
 
+        private SnowField snow;
+
+        /// <summary>Christmas 2026: snow drawn on the glass behind everything (null = none). Decoration only.</summary>
+        public SnowField Snow
+        {
+            get => snow;
+            set { if (snow == value) return; snow = value; Invalidate(); }
+        }
+
         protected override AccessibleObject CreateAccessibilityInstance() => new DisplayAccessibleObject(this);
 
         private sealed class DisplayAccessibleObject : ControlAccessibleObject
@@ -1041,7 +1050,9 @@ namespace VClicker
             Theme.Smooth(g);
             float k = Theme.Scale;
             int pad = (int)(18 * k);
-            Theme.DrawGlass(g, new RectangleF(0.5f, 0.5f, Width - 1, Height - 1));
+            var bezel = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            Theme.DrawGlass(g, bezel);
+            snow?.Draw(g, RectangleF.Inflate(bezel, -3.5f * k, -3.5f * k)); // the glass inside DrawGlass's bezel
 
             // Top line: the status, and the Window Lock lamp on the right.
             int top = pad;

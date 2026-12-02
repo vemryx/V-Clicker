@@ -32,6 +32,8 @@ namespace VClicker
         private readonly List<NumberField> numberFields = new List<NumberField>();
         private readonly Timer uiTimer = new Timer { Interval = 100 };
         private readonly Timer captureTimer = new Timer { Interval = 1000 };
+        private readonly Timer snowTimer = new Timer { Interval = 33 }; // Christmas 2026: only while stopped and in view
+        private long lastSnowTick;
         private readonly ToolTip tips = new ToolTip { InitialDelay = 400, ReshowDelay = 200 };
 
         private HotkeyRegistry hotkeys;
@@ -125,6 +127,7 @@ namespace VClicker
             BuildTray();
 
             uiTimer.Tick += delegate { RefreshStats(); };
+            snowTimer.Tick += OnSnowTick;
             captureTimer.Tick += OnCaptureTick;
             engine.Stopped += OnEngineStopped;
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
@@ -893,6 +896,32 @@ namespace VClicker
 
         internal KeyButton StartKey => startButton;
 
+        internal bool SnowFalling => snowTimer.Enabled;
+
+        /// <summary>
+        /// Snow on the display only while nothing runs (the clicker idle, the Studio not recording or playing); it falls
+        /// only while the window is in view and Windows animations are on, otherwise the timer is off.
+        /// </summary>
+        internal void UpdateSnow()
+        {
+            bool show = HolidayOn && engine.Phase == EnginePhase.Idle && !(StudioOpen && studio.Busy);
+            if (!show) display.Snow = null;
+            else if (display.Snow == null) display.Snow = new SnowField();
+            bool fall = show && Visible && WindowState != FormWindowState.Minimized && Holiday.AnimationsOn;
+            if (fall == snowTimer.Enabled) return;
+            lastSnowTick = Stopwatch.GetTimestamp();
+            snowTimer.Enabled = fall;
+        }
+
+        private void OnSnowTick(object sender, EventArgs e)
+        {
+            long now = Stopwatch.GetTimestamp();
+            float seconds = Math.Min(0.25f, (now - lastSnowTick) / (float)Stopwatch.Frequency);
+            lastSnowTick = now;
+            display.Snow?.Step(seconds);
+            display.Invalidate();
+        }
+
         /// <summary>Looks at the date again; the theme ends by itself on 7 January even with the window open.</summary>
         internal void CheckSeason()
         {
@@ -912,6 +941,7 @@ namespace VClicker
             bool first = holidayApplied == null;
             holidayApplied = on;
             startButton.SnowCap = on;
+            UpdateSnow();
             if (display.Message == Loc.T("stat.note")) ShowHint(); // resting: add or drop the greeting (never over a notice)
             if (first) return; // the constructor already loaded the right icon and logo
 
@@ -1722,6 +1752,7 @@ namespace VClicker
 
             if (noticeExpires != 0 && now > noticeExpires) ShowHint();
             if (now > nextSeasonCheck) CheckSeason();
+            UpdateSnow();
         }
 
         private string PausedText(bool brief = false) =>
@@ -1874,6 +1905,13 @@ namespace VClicker
         {
             base.OnResize(e);
             if (WindowState == FormWindowState.Minimized && settings != null && settings.MinimizeToTray) Hide();
+            if (display != null) UpdateSnow(); // no falling snow while minimized
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (display != null) UpdateSnow(); // nor while hidden in the tray
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -1909,6 +1947,7 @@ namespace VClicker
                 SystemEvents.SessionSwitch -= OnSessionSwitch;
                 uiTimer.Dispose();
                 captureTimer.Dispose();
+                snowTimer.Dispose();
                 tips.Dispose();
                 tray.Visible = false;
                 tray.Dispose();

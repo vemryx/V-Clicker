@@ -58,8 +58,56 @@ namespace VClicker.Tests
             }
         }
 
+        /// <summary>Lets the window's timers run for up to <paramref name="ms"/> or until <paramref name="done"/>.</summary>
+        private static void Pump(int ms, Func<bool> done = null)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (watch.ElapsedMilliseconds < ms && !(done?.Invoke() ?? false))
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(5);
+            }
+        }
+
         public static void Run()
         {
+            Test("holiday: snowflakes fall and wrap inside the glass", () =>
+            {
+                var field = new SnowField();
+                PointF[] before = field.Positions.ToArray();
+                field.Step(0.5f);
+                True(field.Positions.Zip(before, (a, b) => a.Y > b.Y || a.Y < b.Y - 0.5f).All(x => x), "every flake fell (or wrapped to the top)");
+                for (int i = 0; i < 400; i++) field.Step(0.5f);
+                True(field.Positions.All(p => p.Y >= 0 && p.Y <= 1 && p.X >= -0.05f && p.X <= 1.05f), "they stay in the glass");
+                True(new SnowField().Positions.SequenceEqual(new SnowField().Positions), "the same snow every time (fixed seed)");
+            });
+
+            Test("holiday: it snows only while stopped and visible, and not when switched off", () => WithForm(Christmas, (form, ini) =>
+            {
+                StatusDisplay display = All(form).OfType<StatusDisplay>().Single();
+                form.UpdateSnow();
+                True(display.Snow != null, "snow on the glass while stopped");
+                Equal(Holiday.AnimationsOn, form.SnowFalling, "falling unless Windows animations are off");
+
+                form.Toggle(false);
+                form.UpdateSnow();
+                True(display.Snow == null && !form.SnowFalling, "no snow while clicking");
+                form.Engine.Stop();
+                Pump(2000, () => form.Engine.Phase == EnginePhase.Idle);
+                form.UpdateSnow();
+                True(display.Snow != null, "back when stopped");
+
+                form.WindowState = FormWindowState.Minimized;
+                form.UpdateSnow();
+                True(!form.SnowFalling, "no timer while minimized");
+                form.WindowState = FormWindowState.Normal;
+                form.UpdateSnow();
+                Equal(Holiday.AnimationsOn, form.SnowFalling, "falling again when restored");
+
+                form.HolidayCheck.Checked = false;
+                True(display.Snow == null && !form.SnowFalling, "switched off: gone at once");
+            }, new ClickSettings { Language = "en", Advanced = true, StartDelaySeconds = 0, Sounds = false }));
+
             Test("holiday: snow sits on the Start key at rest, never on Stop", () => WithForm(Christmas, (form, ini) =>
             {
                 KeyButton start = form.StartKey;
