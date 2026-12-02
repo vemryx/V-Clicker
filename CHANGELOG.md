@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- Toolchain brought up to date: built with the .NET 11 SDK and C# 15 (the app still targets .NET Framework 4.8, so
+  nothing changes for users); CI actions updated (setup-dotnet 6.1.0, CodeQL 4.39.5, Scorecard 2.6.0,
+  cosign-installer 4.1.4) and ReportGenerator 5.6.1.
 - **New interface, "custom keyboard"**: every window redrawn as a custom mechanical keyboard on a graphite plate.
   Actions are keycaps (the amber Start key with its hotkey printed on it, a coral Stop key while clicking, the
   5/10/15/20/50 CPS number row), choices are clusters of keys where the chosen one is held down, on/off options are

@@ -37,7 +37,7 @@ O token do workflow começa só com leitura (`permissions: contents: read`); cad
 
 ### Rodar localmente
 
-Requisitos: [.NET SDK](https://dotnet.microsoft.com/download) (a CI usa 10.x) e, para `-Lint`,
+Requisitos: [.NET SDK](https://dotnet.microsoft.com/download) (a CI usa 11.x) e, para `-Lint`,
 `Install-Module PSScriptAnalyzer -Scope CurrentUser`. `-Coverage` restaura as ferramentas fixadas em
 [`.config/dotnet-tools.json`](../.config/dotnet-tools.json) (`dotnet-coverage`, ReportGenerator, sbom-tool).
 
