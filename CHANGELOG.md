@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-02
+
 ### Changed
 - Toolchain brought up to date: built with the .NET 11 SDK and C# 15 (the app still targets .NET Framework 4.8, so
   nothing changes for users); CI actions updated (setup-dotnet 6.1.0, CodeQL 4.39.5, Scorecard 2.6.0,
