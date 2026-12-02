@@ -55,6 +55,8 @@ namespace VClicker
         public HudCorner HudCorner = HudCorner.TopRight;
 
         public bool Sounds = true;
+        /// <summary>The Christmas 2026 theme (<see cref="VClicker.Holiday"/>); only matters in its season.</summary>
+        public bool Holiday = true;
         public bool AlwaysOnTop;
         public bool MinimizeToTray;
         /// <summary>"auto", "pt" or "en".</summary>
@@ -234,6 +236,7 @@ namespace VClicker
             yield return "Hud=" + Hud;
             yield return "HudCorner=" + HudCorner;
             yield return "Sounds=" + Sounds;
+            yield return "Holiday=" + Holiday;
             yield return "AlwaysOnTop=" + AlwaysOnTop;
             yield return "MinimizeToTray=" + MinimizeToTray;
             yield return "Language=" + Language;
@@ -283,6 +286,7 @@ namespace VClicker
             Hud = Bool(pairs, "Hud", Hud);
             HudCorner = ReadEnum(pairs, "HudCorner", HudCorner);
             Sounds = Bool(pairs, "Sounds", Sounds);
+            Holiday = Bool(pairs, "Holiday", Holiday);
             AlwaysOnTop = Bool(pairs, "AlwaysOnTop", AlwaysOnTop);
             MinimizeToTray = Bool(pairs, "MinimizeToTray", MinimizeToTray);
             if (pairs.TryGetValue("Language", out string language)) Language = language.ToLowerInvariant();

@@ -576,6 +576,44 @@ namespace VClicker.Tests
                     }
                 });
 
+                Test("christmas: no snow on the display while a Studio macro is busy", () => HolidayTests.At(new DateTime(2026, 12, 25, 12, 0, 0), () =>
+                {
+                    string ini = Path.Combine(Path.GetTempPath(), "vclicker-it-" + Guid.NewGuid().ToString("N") + ".ini");
+                    new ClickSettings { Sounds = false, StartDelaySeconds = 0 }.Save(ini);
+                    Rectangle screen = Screen.PrimaryScreen.WorkingArea;
+                    try
+                    {
+                        var target = new Form
+                        {
+                            Text = "V-Clicker snow target", Size = new Size(300, 200), StartPosition = FormStartPosition.Manual,
+                            TopMost = true, Location = new Point(screen.Right - 360, screen.Top + 40)
+                        };
+                        using (target)
+                        using (var host = new MainForm(ini) { StartPosition = FormStartPosition.Manual, Location = new Point(screen.Left + 30, screen.Top + 30) })
+                        {
+                            host.Show();
+                            target.Show();
+                            Spin(300);
+                            StatusDisplay display = All(host).OfType<StatusDisplay>().Single();
+                            host.UpdateSnow();
+                            True(host.HolidayOn && display.Snow != null, "snow on the display while idle");
+                            MacroStudio studio = host.OpenStudio();
+                            studio.ListWindows = exe => new List<AppWindow> { WindowLock.FromHandle(target.Handle) };
+                            studio.PickWindow = (prompt, windows) => windows[0];
+                            studio.BeginRecording(); // the countdown only: stopped long before it ends
+                            True(studio.Busy, "counting down to a recording");
+                            host.UpdateSnow();
+                            True(display.Snow == null && !host.SnowFalling, "no snow while the Studio is busy");
+                            studio.StopAll(MacroStopReason.Manual);
+                            True(!studio.Busy, "stopped");
+                            host.UpdateSnow();
+                            True(display.Snow != null, "snow again");
+                            studio.Close();
+                        }
+                    }
+                    finally { File.Delete(ini); }
+                }));
+
                 Test("macro studio: Record counts down, F8 stops the recording, Run replays it; F6 is refused meanwhile", () =>
                 {
                     string studioIni = Path.Combine(Path.GetTempPath(), "vclicker-it-" + Guid.NewGuid().ToString("N"), "settings.ini");

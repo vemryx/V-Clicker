@@ -57,6 +57,8 @@ namespace VClicker.Tests
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            // Tests and screenshots never depend on today's date: out of the Christmas season unless a test says so.
+            Holiday.Clock = () => new DateTime(2026, 10, 1, 12, 0, 0);
 
             if (args.Length >= 2 && args[0] == "--screenshot")
                 return Screenshot.Take(args[1], args.Skip(2).ToArray());

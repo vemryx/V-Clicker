@@ -151,6 +151,15 @@ namespace VClicker
             set { if (ledLit == value) return; ledLit = value; Invalidate(); }
         }
 
+        private bool snowCap;
+
+        /// <summary>Christmas 2026: snow on top of the face while this is the primary key at rest (never on Stop).</summary>
+        public bool SnowCap
+        {
+            get => snowCap;
+            set { if (snowCap == value) return; snowCap = value; Invalidate(); }
+        }
+
         private KeyTone Tone => kind == ButtonKind.Primary ? KeyTone.Accent : kind == ButtonKind.Danger ? KeyTone.Stop
                               : kind == ButtonKind.Secondary ? KeyTone.Mod : KeyTone.Alpha;
 
@@ -195,6 +204,7 @@ namespace VClicker
             float k = Theme.Scale;
             KeyTone tone = Tone;
             RectangleF face = Theme.DrawKey(g, new RectangleF(0, 0, Width, Height), tone, down || latched, hot, Enabled);
+            if (snowCap && !(down || latched) && kind == ButtonKind.Primary) Holiday.DrawSnowCap(g, face);
             if (Focused && ShowFocusCues) Theme.DrawFocus(g, new RectangleF(0.75f, 0.75f, Width - 1.5f, Height - 1.5f), 6 * k, tone);
 
             Color legend = Enabled ? Theme.LegendOn(tone) : Theme.LegendOn(tone) == Theme.Text ? Theme.Mix(Theme.Dim, Theme.Bg, 0.35f) : Theme.Mix(Theme.Ink, Theme.Bg, 0.2f);
@@ -945,7 +955,7 @@ namespace VClicker
         private const string LockCaption = "LOCK";
         private readonly string[] captions = { string.Empty, string.Empty, string.Empty };
         private readonly string[] values = { string.Empty, string.Empty, string.Empty };
-        private string message = string.Empty;
+        private string message = string.Empty, highlight = string.Empty;
         private Color messageColor = Theme.Dim;
 
         public StatusDisplay()
@@ -989,10 +999,26 @@ namespace VClicker
             Set(ref values[index], value ?? string.Empty);
         }
 
-        public void SetMessage(string text, Color color)
+        public void SetMessage(string text, Color color) => SetMessage(string.Empty, text, color);
+
+        /// <summary>The message line with an optional first line above it, in off-white (the Christmas greeting).</summary>
+        public void SetMessage(string highlight, string text, Color color)
         {
+            Set(ref this.highlight, highlight ?? string.Empty);
             Set(ref message, text ?? string.Empty);
             Set(ref messageColor, color);
+        }
+
+        internal string Highlight => highlight;
+        internal string Message => message;
+
+        private SnowField snow;
+
+        /// <summary>Christmas 2026: snow drawn on the glass behind everything (null = none). Decoration only.</summary>
+        public SnowField Snow
+        {
+            get => snow;
+            set { if (snow == value) return; snow = value; Invalidate(); }
         }
 
         protected override AccessibleObject CreateAccessibilityInstance() => new DisplayAccessibleObject(this);
@@ -1010,7 +1036,8 @@ namespace VClicker
             {
                 get => owner.status + ". " + owner.rate + " CPS " + owner.rateCaption + ". " +
                        owner.captions[0] + " " + owner.values[0] + ", " + owner.captions[1] + " " + owner.values[1] + ", " +
-                       owner.captions[2] + " " + owner.values[2] + ". " + owner.message;
+                       owner.captions[2] + " " + owner.values[2] + ". " +
+                       (owner.highlight.Length > 0 ? owner.highlight + " " : string.Empty) + owner.message;
                 set { }
             }
         }
@@ -1023,7 +1050,9 @@ namespace VClicker
             Theme.Smooth(g);
             float k = Theme.Scale;
             int pad = (int)(18 * k);
-            Theme.DrawGlass(g, new RectangleF(0.5f, 0.5f, Width - 1, Height - 1));
+            var bezel = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            Theme.DrawGlass(g, bezel);
+            snow?.Draw(g, RectangleF.Inflate(bezel, -3.5f * k, -3.5f * k)); // the glass inside DrawGlass's bezel
 
             // Top line: the status, and the Window Lock lamp on the right.
             int top = pad;
@@ -1073,10 +1102,28 @@ namespace VClicker
             int rule = blockTop + blockHeight + (int)(10 * k);
             using (var pen = new Pen(Theme.Mix(Theme.Glass, Theme.Border, 0.9f), 1f))
                 g.DrawLine(pen, pad, rule, Width - pad, rule);
-            var messageArea = new Rectangle(pad, rule + (int)(8 * k), Width - 2 * pad, Height - rule - (int)(8 * k) - (int)(10 * k));
+            var (highlightArea, messageArea) = MessageLayout(g);
+            if (highlight.Length > 0)
+                TextRenderer.DrawText(g, highlight, Theme.Ui(9f), highlightArea, Theme.Text,
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, message, Theme.Ui(9f), messageArea, messageColor,
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        }
+
+        /// <summary>Where the message goes under the hairline: the optional greeting line, then the message itself.</summary>
+        internal (Rectangle highlight, Rectangle message) MessageLayout(Graphics g)
+        {
+            float k = Theme.Scale;
+            int pad = (int)(18 * k);
+            int rule = pad + (int)(18 * k) + (int)(10 * k) + (int)(60 * k) + (int)(10 * k); // as drawn in OnPaint
+            var area = new Rectangle(pad, rule + (int)(8 * k), Width - 2 * pad, Height - rule - (int)(8 * k) - (int)(10 * k));
+            if (highlight.Length == 0) return (new Rectangle(area.Location, new Size(area.Width, 0)), area);
+            // Two lines: closer to the hairline and to the bottom of the glass, so the second line is never cut.
+            area = new Rectangle(pad, rule + (int)(6 * k), Width - 2 * pad, Height - rule - (int)(6 * k) - (int)(7 * k));
+            int line = TextRenderer.MeasureText(g, highlight, Theme.Ui(9f), Size.Empty, TextFormatFlags.NoPadding).Height;
+            return (new Rectangle(area.Left, area.Top, area.Width, line), Rectangle.FromLTRB(area.Left, area.Top + line, area.Right, area.Bottom));
         }
 
         private static int TrackedWidth(Graphics g, string text, Font font, float tracking)
@@ -1281,7 +1328,14 @@ namespace VClicker
     /// <summary>Draws the app icon at the exact pixel size with high-quality scaling.</summary>
     internal sealed class LogoBox : Control
     {
-        private readonly Image image;
+        private Image image;
+
+        /// <summary>The picture; the caller owns it (and disposes the one it replaces).</summary>
+        public Image Image
+        {
+            get => image;
+            set { image = value; Invalidate(); }
+        }
 
         public LogoBox(Image image)
         {

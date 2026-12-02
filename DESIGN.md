@@ -367,6 +367,16 @@ Lists sit in a well: 32dp rows (40dp in the window picker) on Well Black, the se
 ### On-screen Indicator
 A sliver of display glass over the game: a 32dp pill, 92% opaque, 16dp from the chosen screen corner, at most 360dp wide, with a 9dp lamp and the same status words as the main window in 10pt Bahnschrift SemiBold. It never takes focus, lets clicks pass through and is left out of screen captures.
 
+## Seasonal Exception: Christmas 2026
+
+From 1 Dec 2026 to 6 Jan 2027 (`src/Holiday.cs`, spec `docs/superpowers/specs/2026-12-02-natal-2026-design.md`) the app breaks four rules on purpose, and Options → Holiday theme turns all of it off:
+- **The logo wears a Santa hat** (`assets/holiday`): the window, taskbar, tray and header use the hat icon; the `.exe` keeps it until the next release.
+- **Snow falls on the display glass**, the one animation in the app: about 30 dim off-white flakes behind every number and word, only while nothing runs (the clicker stopped, the Studio not recording or playing), only while the window is in view, and standing still when Windows animations are off.
+- **Snow sits on the Start key** at rest: an off-white band along the top of the amber face. It goes when the key turns coral to Stop.
+- **The display greets** ("Happy holidays from Vemryx!") in Off-White above the usual Dim note, and with sound cues on, Start and Stop ring short synthesized sleigh bells (errors keep the low beep).
+
+The whole exception leaves the code in January with the rest of the edition.
+
 ## Do's and Don'ts
 
 ### Do:

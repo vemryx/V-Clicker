@@ -129,6 +129,15 @@ namespace VClicker
         [DllImport("kernel32.dll")]
         internal static extern bool Beep(uint frequency, uint durationMs);
 
+        /// <summary>Plays a sound; with SND_MEMORY <paramref name="sound"/> points at a whole WAV that must stay put while it plays.</summary>
+        [DllImport("winmm.dll")]
+        internal static extern bool PlaySound(IntPtr sound, IntPtr module, uint flags);
+
+        internal const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+
+        [DllImport("user32.dll")]
+        internal static extern bool SystemParametersInfo(uint action, uint param, ref int value, uint winIni);
+
         [DllImport("winmm.dll")]
         internal static extern uint timeBeginPeriod(uint milliseconds);
 

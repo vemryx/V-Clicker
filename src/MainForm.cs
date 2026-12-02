@@ -32,6 +32,8 @@ namespace VClicker
         private readonly List<NumberField> numberFields = new List<NumberField>();
         private readonly Timer uiTimer = new Timer { Interval = 100 };
         private readonly Timer captureTimer = new Timer { Interval = 1000 };
+        private readonly Timer snowTimer = new Timer { Interval = 33 }; // Christmas 2026: only while stopped and in view
+        private long lastSnowTick;
         private readonly ToolTip tips = new ToolTip { InitialDelay = 400, ReshowDelay = 200 };
 
         private HotkeyRegistry hotkeys;
@@ -49,7 +51,12 @@ namespace VClicker
         private Label alsoNote;
         private LinkLabel profilesLink, credits;
         private HotkeyBox hkToggle, hkStop, hkCapture;
-        private LedCheck chkTop, chkTray, chkSounds, chkLock, chkHud, chkDev;
+        private LedCheck chkTop, chkTray, chkSounds, chkLock, chkHud, chkDev, chkHoliday;
+        private LogoBox logoMark;
+
+        // Christmas 2026 (Holiday.cs): the state last applied (null = not yet), and when to look at the date again.
+        private bool? holidayApplied;
+        private long nextSeasonCheck;
         private Segmented segLockMode, segHudCorner;
         private Label lockAppLabel;
         private KeyButton lockChoose;
@@ -103,7 +110,7 @@ namespace VClicker
             Loc.SetLanguage(settings.Language);
 
             Text = "V-Clicker";
-            Icon = LoadIcon();
+            Icon = Holiday.LoadIcon(Holiday.Active(settings));
             AutoScaleMode = AutoScaleMode.None; // pixel metrics are scaled by Theme.Dp() instead
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -120,12 +127,14 @@ namespace VClicker
             BuildTray();
 
             uiTimer.Tick += delegate { RefreshStats(); };
+            snowTimer.Tick += OnSnowTick;
             captureTimer.Tick += OnCaptureTick;
             engine.Stopped += OnEngineStopped;
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
             ApplySettingsToUi();
+            CheckSeason();
             ApplyLanguage();
             ApplyLevel();
             ApplyWindowOptions();
@@ -309,16 +318,11 @@ namespace VClicker
 
         private Control BuildHeader()
         {
-            Image logo;
-            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon-256.png"))
-            using (var decoded = new Bitmap(stream))
-                logo = new Bitmap(decoded); // GDI+ needs the source stream open for the life of a stream-backed Bitmap
-            Disposed += delegate { logo.Dispose(); };
-
             var header = Table("auto", "100%", "auto", "auto");
             header.Margin = Theme.Pad(0, 0, 0, 12);
 
-            var mark = new LogoBox(logo) { Size = Theme.Sz(40, 40), Margin = Theme.Pad(0, 0, 12, 0) };
+            var mark = logoMark = new LogoBox(Holiday.LoadLogo(Holiday.Active(settings))) { Size = Theme.Sz(40, 40), Margin = Theme.Pad(0, 0, 12, 0) };
+            Disposed += delegate { mark.Image.Dispose(); };
 
             var titles = Table("100%");
             titles.Anchor = AnchorStyles.Left;
@@ -773,11 +777,13 @@ namespace VClicker
 
             chkDev = Check("opt.dev");
             Localize(() => tips.SetToolTip(chkDev, Loc.T("opt.dev.tip")));
+            chkHoliday = Check("opt.holiday"); // Christmas 2026 only (Holiday.cs): hidden out of season
 
             Row(body, chkTop, chkSounds);
             FullRow(body, chkTray);
             Row(body, chkHud, segHudCorner);
             FullRow(body, chkDev);
+            FullRow(body, chkHoliday);
             FullRow(column, body);
         }
 
@@ -881,6 +887,93 @@ namespace VClicker
             tray.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) ShowFromTray(); };
         }
 
+        // ------------------------------------------------------------------ Christmas 2026 (Holiday.cs)
+
+        /// <summary>Whether the Christmas theme is on right now (as last applied).</summary>
+        internal bool HolidayOn => holidayApplied == true;
+
+        internal LedCheck HolidayCheck => chkHoliday;
+
+        internal KeyButton StartKey => startButton;
+
+        internal bool SnowFalling => snowTimer.Enabled;
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            if (display != null) UpdateSnow();
+        }
+
+        protected override void OnDeactivate(EventArgs e)
+        {
+            base.OnDeactivate(e);
+            if (display != null) UpdateSnow();
+        }
+
+        /// <summary>
+        /// Snow on the display only while nothing runs (the clicker idle, the Studio not recording or playing); it falls
+        /// only while the window is in front and Windows animations are on, otherwise the timer is off.
+        /// </summary>
+        internal void UpdateSnow()
+        {
+            bool show = HolidayOn && engine.Phase == EnginePhase.Idle && !(StudioOpen && studio.Busy);
+            if (!show) display.Snow = null;
+            else if (display.Snow == null) display.Snow = new SnowField();
+            // Falling only while V-Clicker is the window in front: beside or behind the game (or with the session locked)
+            // the snow stands still and costs nothing.
+            bool fall = show && Visible && WindowState != FormWindowState.Minimized && ActiveForm == this && Holiday.AnimationsOn;
+            if (fall == snowTimer.Enabled) return;
+            lastSnowTick = Stopwatch.GetTimestamp();
+            snowTimer.Enabled = fall;
+        }
+
+        private void OnSnowTick(object sender, EventArgs e)
+        {
+            long now = Stopwatch.GetTimestamp();
+            float seconds = Math.Min(0.25f, (now - lastSnowTick) / (float)Stopwatch.Frequency);
+            lastSnowTick = now;
+            display.Snow?.Step(seconds);
+            display.Invalidate();
+        }
+
+        /// <summary>Looks at the date again; the theme ends by itself on 7 January even with the window open.</summary>
+        internal void CheckSeason()
+        {
+            nextSeasonCheck = Stopwatch.GetTimestamp() + 60 * Stopwatch.Frequency;
+            ApplyHoliday();
+        }
+
+        /// <summary>
+        /// Puts the theme on or takes it off when the season or the switch changed: the window, taskbar, tray and
+        /// Studio icons and the header logo. The switch is only offered in season.
+        /// </summary>
+        private void ApplyHoliday()
+        {
+            chkHoliday.Visible = Holiday.InSeason;
+            bool on = Holiday.Active(settings);
+            if (holidayApplied == on) return;
+            bool first = holidayApplied == null;
+            holidayApplied = on;
+            startButton.SnowCap = on;
+            UpdateSnow();
+            if (display.Message == Loc.T("stat.note")) ShowHint(); // resting: add or drop the greeting (never over a notice)
+            if (first) return; // the constructor already loaded the right icon and logo
+
+            Icon oldIcon = Icon, oldClicking = trayClicking, oldPaused = trayPaused;
+            Image oldLogo = logoMark.Image;
+            Icon = Holiday.LoadIcon(on);
+            trayClicking = WithDot(Icon, Theme.Success);
+            trayPaused = WithDot(Icon, Theme.Warning);
+            tray.Icon = Icon;
+            if (studio != null && !studio.IsDisposed) studio.Icon = Icon;
+            logoMark.Image = Holiday.LoadLogo(on);
+            oldIcon.Dispose();
+            oldClicking.Dispose();
+            oldPaused.Dispose();
+            oldLogo.Dispose();
+            UpdateTray(engine.Phase);
+        }
+
         /// <summary>The app icon at tray size with a colored status dot in the corner.</summary>
         internal static Icon WithDot(Icon source, Color color)
         {
@@ -905,12 +998,6 @@ namespace VClicker
                 }
                 finally { Native.DestroyIcon(handle); }
             }
-        }
-
-        private static Icon LoadIcon()
-        {
-            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.ico"))
-                return new Icon(stream);
         }
 
         // ------------------------------------------------------------------ settings <-> UI
@@ -938,6 +1025,7 @@ namespace VClicker
             chkTop.Checked = settings.AlwaysOnTop;
             chkTray.Checked = settings.MinimizeToTray;
             chkSounds.Checked = settings.Sounds;
+            chkHoliday.Checked = settings.Holiday;
             segLanguage.SetSelectedSilently(Loc.Current == "pt" ? 0 : 1);
             chkLock.Checked = settings.WindowLock;
             segLockMode.SetSelectedSilently(settings.LockStopOnFocusLoss ? 1 : 0);
@@ -1013,6 +1101,7 @@ namespace VClicker
             settings.AlwaysOnTop = chkTop.Checked;
             settings.MinimizeToTray = chkTray.Checked;
             settings.Sounds = chkSounds.Checked;
+            settings.Holiday = chkHoliday.Checked;
             // LockExe / LockName are only changed by the app picker.
             settings.WindowLock = chkLock.Checked;
             settings.LockStopOnFocusLoss = segLockMode.SelectedIndex == 1;
@@ -1041,6 +1130,7 @@ namespace VClicker
             ApplyWindowOptions();
             UpdateStartButton();
             UpdateAlsoNote();
+            ApplyHoliday();
         }
 
         private void OnIntervalFieldChanged(object sender, EventArgs e)
@@ -1500,7 +1590,13 @@ namespace VClicker
 
         internal void Beep(bool starting)
         {
-            if (!settings.Sounds) return;
+            Cue cue = Holiday.CueFor(settings);
+            if (cue == Cue.None) return;
+            if (cue == Cue.Bell)
+            {
+                Holiday.Ring(starting);
+                return;
+            }
             uint frequency = starting ? 880u : 520u;
             uint duration = starting ? 70u : 90u;
             System.Threading.ThreadPool.QueueUserWorkItem(delegate { Native.Beep(frequency, duration); });
@@ -1622,7 +1718,7 @@ namespace VClicker
         /// <summary>The display's resting message: honest about what the readouts measure (the hotkeys are on their keys).</summary>
         private void ShowHint()
         {
-            display.SetMessage(Loc.T("stat.note"), Theme.Dim);
+            display.SetMessage(Holiday.Active(settings) ? Loc.T("holiday.greeting") : string.Empty, Loc.T("stat.note"), Theme.Dim);
             noticeExpires = 0;
         }
 
@@ -1675,6 +1771,8 @@ namespace VClicker
             UpdateHud(phase);
 
             if (noticeExpires != 0 && now > noticeExpires) ShowHint();
+            if (now > nextSeasonCheck) CheckSeason();
+            UpdateSnow();
         }
 
         private string PausedText(bool brief = false) =>
@@ -1827,6 +1925,13 @@ namespace VClicker
         {
             base.OnResize(e);
             if (WindowState == FormWindowState.Minimized && settings != null && settings.MinimizeToTray) Hide();
+            if (display != null) UpdateSnow(); // no falling snow while minimized
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (display != null) UpdateSnow(); // nor while hidden in the tray
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -1862,6 +1967,7 @@ namespace VClicker
                 SystemEvents.SessionSwitch -= OnSessionSwitch;
                 uiTimer.Dispose();
                 captureTimer.Dispose();
+                snowTimer.Dispose();
                 tips.Dispose();
                 tray.Visible = false;
                 tray.Dispose();
