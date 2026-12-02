@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 using static VClicker.Tests.Program;
 
@@ -42,6 +43,17 @@ namespace VClicker.Tests
 
         public static void Run()
         {
+            Test("holiday: the resting message greets above the usual note", () => WithForm(Christmas, (form, ini) =>
+            {
+                StatusDisplay display = All(form).OfType<StatusDisplay>().Single();
+                Equal(Loc.T("holiday.greeting"), display.Highlight, "greeting");
+                Equal(Loc.T("stat.note"), display.Message, "the usual note stays");
+                True(display.AccessibilityObject.Value.Contains(Loc.T("holiday.greeting")), "read to screen readers");
+                form.HolidayCheck.Checked = false;
+                Equal(string.Empty, display.Highlight, "gone when switched off");
+                Equal(Loc.T("stat.note"), display.Message, "the note alone");
+            }, new ClickSettings { Language = "pt", Advanced = true }));
+
             Test("holiday: in season the window wears the hat and Options offer the switch", () => WithForm(Christmas, (form, ini) =>
             {
                 True(form.HolidayOn, "on in season");

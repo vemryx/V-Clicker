@@ -945,7 +945,7 @@ namespace VClicker
         private const string LockCaption = "LOCK";
         private readonly string[] captions = { string.Empty, string.Empty, string.Empty };
         private readonly string[] values = { string.Empty, string.Empty, string.Empty };
-        private string message = string.Empty;
+        private string message = string.Empty, highlight = string.Empty;
         private Color messageColor = Theme.Dim;
 
         public StatusDisplay()
@@ -989,11 +989,18 @@ namespace VClicker
             Set(ref values[index], value ?? string.Empty);
         }
 
-        public void SetMessage(string text, Color color)
+        public void SetMessage(string text, Color color) => SetMessage(string.Empty, text, color);
+
+        /// <summary>The message line with an optional first line above it, in off-white (the Christmas greeting).</summary>
+        public void SetMessage(string highlight, string text, Color color)
         {
+            Set(ref this.highlight, highlight ?? string.Empty);
             Set(ref message, text ?? string.Empty);
             Set(ref messageColor, color);
         }
+
+        internal string Highlight => highlight;
+        internal string Message => message;
 
         protected override AccessibleObject CreateAccessibilityInstance() => new DisplayAccessibleObject(this);
 
@@ -1010,7 +1017,8 @@ namespace VClicker
             {
                 get => owner.status + ". " + owner.rate + " CPS " + owner.rateCaption + ". " +
                        owner.captions[0] + " " + owner.values[0] + ", " + owner.captions[1] + " " + owner.values[1] + ", " +
-                       owner.captions[2] + " " + owner.values[2] + ". " + owner.message;
+                       owner.captions[2] + " " + owner.values[2] + ". " +
+                       (owner.highlight.Length > 0 ? owner.highlight + " " : string.Empty) + owner.message;
                 set { }
             }
         }
@@ -1074,6 +1082,14 @@ namespace VClicker
             using (var pen = new Pen(Theme.Mix(Theme.Glass, Theme.Border, 0.9f), 1f))
                 g.DrawLine(pen, pad, rule, Width - pad, rule);
             var messageArea = new Rectangle(pad, rule + (int)(8 * k), Width - 2 * pad, Height - rule - (int)(8 * k) - (int)(10 * k));
+            if (highlight.Length > 0)
+            {
+                int line = TextRenderer.MeasureText(g, highlight, Theme.Ui(9f), Size.Empty, TextFormatFlags.NoPadding).Height;
+                TextRenderer.DrawText(g, highlight, Theme.Ui(9f), new Rectangle(messageArea.Left, messageArea.Top, messageArea.Width, line),
+                    Theme.Text, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                messageArea = Rectangle.FromLTRB(messageArea.Left, messageArea.Top + line, messageArea.Right, messageArea.Bottom);
+            }
             TextRenderer.DrawText(g, message, Theme.Ui(9f), messageArea, messageColor,
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);

@@ -909,6 +909,7 @@ namespace VClicker
             if (holidayApplied == on) return;
             bool first = holidayApplied == null;
             holidayApplied = on;
+            if (display.Message == Loc.T("stat.note")) ShowHint(); // resting: add or drop the greeting (never over a notice)
             if (first) return; // the constructor already loaded the right icon and logo
 
             Icon oldIcon = Icon, oldClicking = trayClicking, oldPaused = trayPaused;
@@ -1664,7 +1665,7 @@ namespace VClicker
         /// <summary>The display's resting message: honest about what the readouts measure (the hotkeys are on their keys).</summary>
         private void ShowHint()
         {
-            display.SetMessage(Loc.T("stat.note"), Theme.Dim);
+            display.SetMessage(Holiday.Active(settings) ? Loc.T("holiday.greeting") : string.Empty, Loc.T("stat.note"), Theme.Dim);
             noticeExpires = 0;
         }
 
