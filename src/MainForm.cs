@@ -891,6 +891,8 @@ namespace VClicker
 
         internal LedCheck HolidayCheck => chkHoliday;
 
+        internal KeyButton StartKey => startButton;
+
         /// <summary>Looks at the date again; the theme ends by itself on 7 January even with the window open.</summary>
         internal void CheckSeason()
         {
@@ -909,6 +911,7 @@ namespace VClicker
             if (holidayApplied == on) return;
             bool first = holidayApplied == null;
             holidayApplied = on;
+            startButton.SnowCap = on;
             if (display.Message == Loc.T("stat.note")) ShowHint(); // resting: add or drop the greeting (never over a notice)
             if (first) return; // the constructor already loaded the right icon and logo
 

@@ -41,8 +41,43 @@ namespace VClicker.Tests
             finally { File.Delete(ini); }
         }
 
+        /// <summary>Snow-white pixels in the top <paramref name="band"/> px of a rendered control.</summary>
+        private static int SnowPixels(Control control, int band)
+        {
+            using (var picture = new Bitmap(control.Width, control.Height))
+            {
+                control.DrawToBitmap(picture, new Rectangle(Point.Empty, control.Size));
+                int count = 0;
+                for (int y = 0; y < Math.Min(band, picture.Height); y++)
+                    for (int x = 0; x < picture.Width; x++)
+                    {
+                        Color c = picture.GetPixel(x, y);
+                        if (c.R > 230 && c.G > 230 && c.B > 230) count++;
+                    }
+                return count;
+            }
+        }
+
         public static void Run()
         {
+            Test("holiday: snow sits on the Start key at rest, never on Stop", () => WithForm(Christmas, (form, ini) =>
+            {
+                KeyButton start = form.StartKey;
+                True(start.SnowCap, "the Start key wears snow in season");
+                int band = Theme.Dp(12);
+                True(SnowPixels(start, band) > start.Width, "white snow along the top: " + SnowPixels(start, band));
+                form.Toggle(false);
+                True(start.Latched, "clicking: the key is latched as Stop");
+                Equal(0, SnowPixels(start, band), "no snow on Stop");
+                form.Engine.Stop();
+            }));
+
+            Test("holiday: no snow on the Start key out of season", () => WithForm(new DateTime(2026, 10, 1), (form, ini) =>
+            {
+                True(!form.StartKey.SnowCap, "no snow cap");
+                Equal(0, SnowPixels(form.StartKey, Theme.Dp(12)), "nothing white on the amber key");
+            }));
+
             Test("holiday: the resting message greets above the usual note", () => WithForm(Christmas, (form, ini) =>
             {
                 StatusDisplay display = All(form).OfType<StatusDisplay>().Single();

@@ -4,7 +4,9 @@
  * by Options > Holiday theme. A documented exception to DESIGN.md (see "Seasonal Exception"); removed in January.
  */
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Reflection;
 
@@ -37,6 +39,50 @@ namespace VClicker
         {
             using (Stream stream = Resource(holiday ? "icon-natal.ico" : "icon.ico"))
                 return new Icon(stream);
+        }
+
+        private static readonly Color Snow = Color.FromArgb(0xF4, 0xF6, 0xF8);
+
+        /// <summary>
+        /// A layer of snow along the top of a key face (the Start key at rest): a wavy lower edge with a few drips, a thin
+        /// shadow under it, clipped to the face. Fixed shape, so it never moves between paints.
+        /// </summary>
+        public static void DrawSnowCap(Graphics g, RectangleF face)
+        {
+            float k = Theme.Scale;
+            float left = face.Left + 2 * k, right = face.Right - 2 * k, top = face.Top - k, depth = 5 * k;
+            var edge = new List<PointF> { new PointF(right, top) };
+            float wave = 14 * k, amplitude = 1.5f * k;
+            int steps = Math.Max(8, (int)((right - left) / (2 * k)));
+            for (int i = 0; i <= steps; i++)
+            {
+                float x = right - (right - left) * i / steps;
+                float y = top + depth + amplitude * (float)Math.Sin((x - left) / wave * 2 * Math.PI + 0.7);
+                // Drips at fixed fractions of the width.
+                foreach (float at in new[] { 0.18f, 0.57f, 0.83f })
+                {
+                    float centre = left + (right - left) * at, d = Math.Abs(x - centre), reach = 3 * k;
+                    if (d < reach) y += (2.5f * k) * (float)Math.Cos(d / reach * Math.PI / 2);
+                }
+                edge.Add(new PointF(x, y));
+            }
+            edge.Add(new PointF(left, top));
+
+            using (GraphicsPath clip = Theme.RoundRect(face, Math.Max(1, Math.Min(4 * k, face.Height / 3))))
+            using (var snow = new GraphicsPath())
+            {
+                snow.AddPolygon(edge.ToArray());
+                GraphicsState state = g.Save();
+                g.SetClip(clip);
+                using (var shade = (GraphicsPath)snow.Clone())
+                using (var brush = new SolidBrush(Color.FromArgb(60, 0, 0, 0)))
+                {
+                    using (var shift = new Matrix()) { shift.Translate(0, k); shade.Transform(shift); }
+                    g.FillPath(brush, shade);
+                }
+                using (var brush = new SolidBrush(Snow)) g.FillPath(brush, snow);
+                g.Restore(state);
+            }
         }
 
         /// <summary>The header logo (256 px), detached from its stream.</summary>

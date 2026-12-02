@@ -151,6 +151,15 @@ namespace VClicker
             set { if (ledLit == value) return; ledLit = value; Invalidate(); }
         }
 
+        private bool snowCap;
+
+        /// <summary>Christmas 2026: snow on top of the face while this is the primary key at rest (never on Stop).</summary>
+        public bool SnowCap
+        {
+            get => snowCap;
+            set { if (snowCap == value) return; snowCap = value; Invalidate(); }
+        }
+
         private KeyTone Tone => kind == ButtonKind.Primary ? KeyTone.Accent : kind == ButtonKind.Danger ? KeyTone.Stop
                               : kind == ButtonKind.Secondary ? KeyTone.Mod : KeyTone.Alpha;
 
@@ -195,6 +204,7 @@ namespace VClicker
             float k = Theme.Scale;
             KeyTone tone = Tone;
             RectangleF face = Theme.DrawKey(g, new RectangleF(0, 0, Width, Height), tone, down || latched, hot, Enabled);
+            if (snowCap && !(down || latched) && kind == ButtonKind.Primary) Holiday.DrawSnowCap(g, face);
             if (Focused && ShowFocusCues) Theme.DrawFocus(g, new RectangleF(0.75f, 0.75f, Width - 1.5f, Height - 1.5f), 6 * k, tone);
 
             Color legend = Enabled ? Theme.LegendOn(tone) : Theme.LegendOn(tone) == Theme.Text ? Theme.Mix(Theme.Dim, Theme.Bg, 0.35f) : Theme.Mix(Theme.Ink, Theme.Bg, 0.2f);
