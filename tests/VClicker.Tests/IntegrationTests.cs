@@ -583,9 +583,13 @@ namespace VClicker.Tests
                     Rectangle screen = Screen.PrimaryScreen.WorkingArea;
                     try
                     {
+                        var target = new Form
+                        {
+                            Text = "V-Clicker snow target", Size = new Size(300, 200), StartPosition = FormStartPosition.Manual,
+                            TopMost = true, Location = new Point(screen.Right - 360, screen.Top + 40)
+                        };
+                        using (target)
                         using (var host = new MainForm(ini) { StartPosition = FormStartPosition.Manual, Location = new Point(screen.Left + 30, screen.Top + 30) })
-                        using (var target = new Form { Text = "V-Clicker snow target", Size = new Size(300, 200), StartPosition = FormStartPosition.Manual,
-                                                       TopMost = true, Location = new Point(screen.Right - 360, screen.Top + 40) })
                         {
                             host.Show();
                             target.Show();

@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format follows
   monogram and brand art). The previous cyan/violet brand files were removed.
 
 ### Added
+- **Christmas Edition 2026** (1 Dec 2026 – 6 Jan 2027): the V wears a Santa hat (window, taskbar, tray, `.exe`,
+  header), snow falls on the display while stopped and sits on the Start key, the display greets "Happy holidays from
+  Vemryx!", and with sound cues on, Start and Stop ring sleigh bells. Ends by itself on 7 January; Options → Holiday
+  theme turns it off. The `.exe` keeps the hat icon until the next release.
 - **Microsoft Store package** (see `docs/microsoft-store.md`): `scripts/msix/` packages the release `.exe`, unchanged,
   as an MSIX (full trust, `allowElevation` for "Restart as administrator", a `V-Clicker.exe` command-line alias) and
   tests it inside the package. Nothing in the app changed.

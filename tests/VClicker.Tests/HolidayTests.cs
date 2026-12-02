@@ -71,6 +71,23 @@ namespace VClicker.Tests
 
         public static void Run()
         {
+            Test("holiday: the greeting leaves the whole note visible on the display", () =>
+            {
+                foreach (string language in new[] { "pt", "en" })
+                    WithForm(Christmas, (form, ini) =>
+                    {
+                        StatusDisplay display = All(form).OfType<StatusDisplay>().Single();
+                        using (Graphics g = display.CreateGraphics())
+                        {
+                            var (greeting, note) = display.MessageLayout(g);
+                            Size needed = TextRenderer.MeasureText(g, display.Message, Theme.Ui(9f), new Size(note.Width, int.MaxValue),
+                                TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+                            True(note.Height >= needed.Height, language + ": the note needs " + needed.Height + " px, has " + note.Height);
+                            True(greeting.Bottom <= note.Top, language + ": the greeting sits above the note");
+                        }
+                    }, new ClickSettings { Language = language, Advanced = true });
+            });
+
             Test("holiday: start and stop ring a bell in season, beep out of it, stay silent when sounds are off", () =>
             {
                 At(Christmas, () =>

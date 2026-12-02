@@ -1102,18 +1102,28 @@ namespace VClicker
             int rule = blockTop + blockHeight + (int)(10 * k);
             using (var pen = new Pen(Theme.Mix(Theme.Glass, Theme.Border, 0.9f), 1f))
                 g.DrawLine(pen, pad, rule, Width - pad, rule);
-            var messageArea = new Rectangle(pad, rule + (int)(8 * k), Width - 2 * pad, Height - rule - (int)(8 * k) - (int)(10 * k));
+            var (highlightArea, messageArea) = MessageLayout(g);
             if (highlight.Length > 0)
-            {
-                int line = TextRenderer.MeasureText(g, highlight, Theme.Ui(9f), Size.Empty, TextFormatFlags.NoPadding).Height;
-                TextRenderer.DrawText(g, highlight, Theme.Ui(9f), new Rectangle(messageArea.Left, messageArea.Top, messageArea.Width, line),
-                    Theme.Text, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                TextRenderer.DrawText(g, highlight, Theme.Ui(9f), highlightArea, Theme.Text,
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
                     TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-                messageArea = Rectangle.FromLTRB(messageArea.Left, messageArea.Top + line, messageArea.Right, messageArea.Bottom);
-            }
             TextRenderer.DrawText(g, message, Theme.Ui(9f), messageArea, messageColor,
                 TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        }
+
+        /// <summary>Where the message goes under the hairline: the optional greeting line, then the message itself.</summary>
+        internal (Rectangle highlight, Rectangle message) MessageLayout(Graphics g)
+        {
+            float k = Theme.Scale;
+            int pad = (int)(18 * k);
+            int rule = pad + (int)(18 * k) + (int)(10 * k) + (int)(60 * k) + (int)(10 * k); // as drawn in OnPaint
+            var area = new Rectangle(pad, rule + (int)(8 * k), Width - 2 * pad, Height - rule - (int)(8 * k) - (int)(10 * k));
+            if (highlight.Length == 0) return (new Rectangle(area.Location, new Size(area.Width, 0)), area);
+            // Two lines: closer to the hairline and to the bottom of the glass, so the second line is never cut.
+            area = new Rectangle(pad, rule + (int)(6 * k), Width - 2 * pad, Height - rule - (int)(6 * k) - (int)(7 * k));
+            int line = TextRenderer.MeasureText(g, highlight, Theme.Ui(9f), Size.Empty, TextFormatFlags.NoPadding).Height;
+            return (new Rectangle(area.Left, area.Top, area.Width, line), Rectangle.FromLTRB(area.Left, area.Top + line, area.Right, area.Bottom));
         }
 
         private static int TrackedWidth(Graphics g, string text, Font font, float tracking)

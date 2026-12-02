@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace VClicker.Tests
 {
     /// <summary>
-    /// Renders the real window to a PNG: <c>--screenshot out.png [pt|en] [running] [clean]</c>.
+    /// Renders the real window to a PNG: <c>--screenshot out.png [pt|en] [running] [clean] [natal]</c>.
     /// Uses a no-op click sink, so it never clicks anything.
     /// </summary>
     internal static class Screenshot
@@ -17,6 +17,9 @@ namespace VClicker.Tests
         {
             string language = Array.IndexOf(options, "en") >= 0 ? "en" : "pt";
             bool running = Array.IndexOf(options, "running") >= 0;
+            // "natal": the Christmas 2026 theme (otherwise the runner's clock keeps it off, so docs/ shots never change).
+            bool natal = Array.IndexOf(options, "natal") >= 0;
+            if (natal) Holiday.Clock = () => new DateTime(2026, 12, 20, 12, 0, 0);
 
             string ini = Path.Combine(Path.GetTempPath(), "vclicker-shot-" + Guid.NewGuid().ToString("N") + ".ini");
             if (Array.IndexOf(options, "studio") >= 0) return TakeStudio(output, language, ini, Array.IndexOf(options, "smart") >= 0);
@@ -40,7 +43,7 @@ namespace VClicker.Tests
                     if (Array.IndexOf(options, "small") >= 0) form.FitToScreen(new Rectangle(0, 0, 1366, 600));
                     form.Activate();
                     if (running) form.Toggle(false);
-                    Pump(running ? 1200 : 500);
+                    Pump(running ? 1200 : natal ? 1100 : 500); // natal: let some snow fall
 
                     if (Array.IndexOf(options, "refresh") >= 0) { form.Refresh(); Pump(300); }
                     Rectangle bounds = form.Bounds;
