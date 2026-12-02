@@ -71,6 +71,41 @@ namespace VClicker.Tests
 
         public static void Run()
         {
+            Test("holiday: start and stop ring a bell in season, beep out of it, stay silent when sounds are off", () =>
+            {
+                At(Christmas, () =>
+                {
+                    Equal(Cue.Bell, Holiday.CueFor(new ClickSettings()), "in season");
+                    Equal(Cue.None, Holiday.CueFor(new ClickSettings { Sounds = false }), "sounds off");
+                    Equal(Cue.Beep, Holiday.CueFor(new ClickSettings { Holiday = false }), "switch off");
+                });
+                At(new DateTime(2026, 10, 1), () => Equal(Cue.Beep, Holiday.CueFor(new ClickSettings()), "out of season"));
+            });
+
+            Test("holiday: the bells are short PCM WAVs", () =>
+            {
+                foreach (string name in new[] { "bell-start.wav", "bell-stop.wav" })
+                    using (Stream stream = typeof(Holiday).Assembly.GetManifestResourceStream(name))
+                    using (var reader = new BinaryReader(stream))
+                    {
+                        Equal("RIFF", new string(reader.ReadChars(4)), name);
+                        reader.ReadInt32();
+                        Equal("WAVE", new string(reader.ReadChars(4)), name);
+                        Equal("fmt ", new string(reader.ReadChars(4)), name);
+                        int fmtSize = reader.ReadInt32();
+                        Equal((short)1, reader.ReadInt16(), name + " PCM");
+                        Equal((short)1, reader.ReadInt16(), name + " mono");
+                        Equal(44100, reader.ReadInt32(), name + " rate");
+                        reader.ReadInt32();
+                        reader.ReadInt16();
+                        Equal((short)16, reader.ReadInt16(), name + " bits");
+                        reader.ReadBytes(fmtSize - 16);
+                        while (new string(reader.ReadChars(4)) is string chunk && chunk != "data") reader.ReadBytes(reader.ReadInt32());
+                        double seconds = reader.ReadInt32() / 88200.0;
+                        True(seconds > 0.1 && seconds <= 0.21, name + " lasts " + seconds + " s");
+                    }
+            });
+
             Test("holiday: snowflakes fall and wrap inside the glass", () =>
             {
                 var field = new SnowField();

@@ -9,10 +9,14 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Media;
 using System.Reflection;
 
 namespace VClicker
 {
+    /// <summary>What a Start / Stop sound cue plays.</summary>
+    internal enum Cue { None, Beep, Bell }
+
     internal static class Holiday
     {
         public static readonly DateTime First = new DateTime(2026, 12, 1);
@@ -40,6 +44,32 @@ namespace VClicker
         {
             using (Stream stream = Resource(holiday ? "icon-natal.ico" : "icon.ico"))
                 return new Icon(stream);
+        }
+
+        /// <summary>Start and Stop: sleigh bells in season, the usual beep otherwise, nothing with sound cues off.</summary>
+        public static Cue CueFor(ClickSettings settings) => !settings.Sounds ? Cue.None : Active(settings) ? Cue.Bell : Cue.Beep;
+
+        private static SoundPlayer startBell, stopBell;
+
+        /// <summary>Rings the Start or Stop bell without waiting for it (falls back to a beep if Windows cannot play it).</summary>
+        public static void Ring(bool starting)
+        {
+            try
+            {
+                if (starting) (startBell ?? (startBell = Bell("bell-start.wav"))).Play();
+                else (stopBell ?? (stopBell = Bell("bell-stop.wav"))).Play();
+            }
+            catch (Exception error) when (error is InvalidOperationException || error is TimeoutException || error is IOException)
+            {
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate { Native.Beep(starting ? 880u : 520u, starting ? 70u : 90u); });
+            }
+        }
+
+        private static SoundPlayer Bell(string name)
+        {
+            var player = new SoundPlayer(Resource(name));
+            player.Load(); // the stream is read once; Play() then never touches it again
+            return player;
         }
 
         /// <summary>Windows' "Show animations in Windows" setting; snow stands still when it is off.</summary>

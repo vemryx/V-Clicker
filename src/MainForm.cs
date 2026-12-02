@@ -1576,7 +1576,13 @@ namespace VClicker
 
         internal void Beep(bool starting)
         {
-            if (!settings.Sounds) return;
+            Cue cue = Holiday.CueFor(settings);
+            if (cue == Cue.None) return;
+            if (cue == Cue.Bell)
+            {
+                Holiday.Ring(starting);
+                return;
+            }
             uint frequency = starting ? 880u : 520u;
             uint duration = starting ? 70u : 90u;
             System.Threading.ThreadPool.QueueUserWorkItem(delegate { Native.Beep(frequency, duration); });
