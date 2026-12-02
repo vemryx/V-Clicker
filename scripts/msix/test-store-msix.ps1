@@ -166,10 +166,10 @@ try {
     $callArgs[2] = [Collections.Generic.List[string]]::new()
     $line = $assembly.GetType('VClicker.MacroStudio', $true).GetMethod('CommandLineFor', [Reflection.BindingFlags]'NonPublic,Static').
         Invoke($null, $callArgs)
+    $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $job = Start-Job -ScriptBlock {
-        param($Text)
-        & (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -NoProfile -Command $Text 2>&1
-    } -ArgumentList $line
+        & $using:windowsPowerShell -NoProfile -Command $using:line 2>&1
+    }
     if (Wait-Job $job -Timeout 45) {
         $last = @(Receive-Job $job)[-1]
         Write-Check 'Copy command: the line it produces runs the packaged .exe' ("$last" -match '^\d+$') "last output line: $last (4 = the macro's app is not open, as intended)"
