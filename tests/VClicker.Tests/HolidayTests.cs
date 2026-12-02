@@ -71,6 +71,35 @@ namespace VClicker.Tests
 
         public static void Run()
         {
+            Test("holiday: snow falls only while V-Clicker is the active window", () => WithForm(Christmas, (form, ini) =>
+            {
+                form.Activate();
+                Pump(500, () => Form.ActiveForm == form);
+                form.UpdateSnow();
+                True(!form.SnowFalling || Form.ActiveForm == form, "falling only in front");
+                using (var other = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false })
+                {
+                    other.Show();
+                    other.Activate();
+                    Pump(500, () => Form.ActiveForm != form);
+                    form.UpdateSnow();
+                    True(!form.SnowFalling, "behind another window (the game): the snow stands still, the timer is off");
+                    True(All(form).OfType<StatusDisplay>().Single().Snow != null, "still drawn, just not falling");
+                }
+            }));
+
+            Test("holiday: the bells stay pinned in memory while Windows plays them", () =>
+            {
+                foreach (bool starting in new[] { true, false })
+                {
+                    System.Runtime.InteropServices.GCHandle handle = Holiday.BellHandle(starting);
+                    True(handle.IsAllocated && handle.AddrOfPinnedObject() != IntPtr.Zero, "pinned");
+                    True(handle.Equals(Holiday.BellHandle(starting)), "one buffer for the whole run");
+                    byte[] bytes = (byte[])handle.Target;
+                    Equal("RIFF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4), "a WAV");
+                }
+            });
+
             Test("holiday: the greeting leaves the whole note visible on the display", () =>
             {
                 foreach (string language in new[] { "pt", "en" })
@@ -139,7 +168,7 @@ namespace VClicker.Tests
                 StatusDisplay display = All(form).OfType<StatusDisplay>().Single();
                 form.UpdateSnow();
                 True(display.Snow != null, "snow on the glass while stopped");
-                Equal(Holiday.AnimationsOn, form.SnowFalling, "falling unless Windows animations are off");
+                Equal(Holiday.AnimationsOn && Form.ActiveForm == form, form.SnowFalling, "falling in front, unless Windows animations are off");
 
                 form.Toggle(false);
                 form.UpdateSnow();
@@ -154,7 +183,7 @@ namespace VClicker.Tests
                 True(!form.SnowFalling, "no timer while minimized");
                 form.WindowState = FormWindowState.Normal;
                 form.UpdateSnow();
-                Equal(Holiday.AnimationsOn, form.SnowFalling, "falling again when restored");
+                Equal(Holiday.AnimationsOn && Form.ActiveForm == form, form.SnowFalling, "falling again when restored");
 
                 form.HolidayCheck.Checked = false;
                 True(display.Snow == null && !form.SnowFalling, "switched off: gone at once");

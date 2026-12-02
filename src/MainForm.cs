@@ -898,16 +898,30 @@ namespace VClicker
 
         internal bool SnowFalling => snowTimer.Enabled;
 
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            if (display != null) UpdateSnow();
+        }
+
+        protected override void OnDeactivate(EventArgs e)
+        {
+            base.OnDeactivate(e);
+            if (display != null) UpdateSnow();
+        }
+
         /// <summary>
         /// Snow on the display only while nothing runs (the clicker idle, the Studio not recording or playing); it falls
-        /// only while the window is in view and Windows animations are on, otherwise the timer is off.
+        /// only while the window is in front and Windows animations are on, otherwise the timer is off.
         /// </summary>
         internal void UpdateSnow()
         {
             bool show = HolidayOn && engine.Phase == EnginePhase.Idle && !(StudioOpen && studio.Busy);
             if (!show) display.Snow = null;
             else if (display.Snow == null) display.Snow = new SnowField();
-            bool fall = show && Visible && WindowState != FormWindowState.Minimized && Holiday.AnimationsOn;
+            // Falling only while V-Clicker is the window in front: beside or behind the game (or with the session locked)
+            // the snow stands still and costs nothing.
+            bool fall = show && Visible && WindowState != FormWindowState.Minimized && ActiveForm == this && Holiday.AnimationsOn;
             if (fall == snowTimer.Enabled) return;
             lastSnowTick = Stopwatch.GetTimestamp();
             snowTimer.Enabled = fall;

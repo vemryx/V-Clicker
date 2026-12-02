@@ -9,8 +9,8 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
-using System.Media;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace VClicker
 {
@@ -49,27 +49,34 @@ namespace VClicker
         /// <summary>Start and Stop: sleigh bells in season, the usual beep otherwise, nothing with sound cues off.</summary>
         public static Cue CueFor(ClickSettings settings) => !settings.Sounds ? Cue.None : Active(settings) ? Cue.Bell : Cue.Beep;
 
-        private static SoundPlayer startBell, stopBell;
+        private static GCHandle startBell, stopBell;
 
-        /// <summary>Rings the Start or Stop bell without waiting for it (falls back to a beep if Windows cannot play it).</summary>
-        public static void Ring(bool starting)
+        /// <summary>
+        /// The Start or Stop bell's WAV, pinned for the life of the process: Windows reads it while the sound plays
+        /// asynchronously, so it must never move (a managed array handed to PlaySound would only be pinned for the call).
+        /// </summary>
+        internal static GCHandle BellHandle(bool starting)
         {
-            try
+            if (starting ? startBell.IsAllocated : stopBell.IsAllocated) return starting ? startBell : stopBell;
+            byte[] wav;
+            using (Stream stream = Resource(starting ? "bell-start.wav" : "bell-stop.wav"))
+            using (var copy = new MemoryStream())
             {
-                if (starting) (startBell ?? (startBell = Bell("bell-start.wav"))).Play();
-                else (stopBell ?? (stopBell = Bell("bell-stop.wav"))).Play();
+                stream.CopyTo(copy);
+                wav = copy.ToArray();
             }
-            catch (Exception error) when (error is InvalidOperationException || error is TimeoutException || error is IOException)
-            {
-                System.Threading.ThreadPool.QueueUserWorkItem(delegate { Native.Beep(starting ? 880u : 520u, starting ? 70u : 90u); });
-            }
+            GCHandle handle = GCHandle.Alloc(wav, GCHandleType.Pinned);
+            if (starting) startBell = handle;
+            else stopBell = handle;
+            return handle;
         }
 
-        private static SoundPlayer Bell(string name)
+        /// <summary>Rings the Start or Stop bell without waiting for it; the usual beep if Windows cannot play it.</summary>
+        public static void Ring(bool starting)
         {
-            var player = new SoundPlayer(Resource(name));
-            player.Load(); // the stream is read once; Play() then never touches it again
-            return player;
+            const uint SND_ASYNC = 0x1, SND_NODEFAULT = 0x2, SND_MEMORY = 0x4;
+            if (Native.PlaySound(BellHandle(starting).AddrOfPinnedObject(), IntPtr.Zero, SND_ASYNC | SND_NODEFAULT | SND_MEMORY)) return;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate { Native.Beep(starting ? 880u : 520u, starting ? 70u : 90u); });
         }
 
         /// <summary>Windows' "Show animations in Windows" setting; snow stands still when it is off.</summary>

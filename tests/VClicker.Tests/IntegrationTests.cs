@@ -594,19 +594,20 @@ namespace VClicker.Tests
                             host.Show();
                             target.Show();
                             Spin(300);
+                            StatusDisplay display = All(host).OfType<StatusDisplay>().Single();
                             host.UpdateSnow();
-                            True(host.HolidayOn && (host.SnowFalling || !Holiday.AnimationsOn), "snowing while idle");
+                            True(host.HolidayOn && display.Snow != null, "snow on the display while idle");
                             MacroStudio studio = host.OpenStudio();
                             studio.ListWindows = exe => new List<AppWindow> { WindowLock.FromHandle(target.Handle) };
                             studio.PickWindow = (prompt, windows) => windows[0];
                             studio.BeginRecording(); // the countdown only: stopped long before it ends
                             True(studio.Busy, "counting down to a recording");
                             host.UpdateSnow();
-                            True(!host.SnowFalling, "no snow while the Studio is busy");
+                            True(display.Snow == null && !host.SnowFalling, "no snow while the Studio is busy");
                             studio.StopAll(MacroStopReason.Manual);
                             True(!studio.Busy, "stopped");
                             host.UpdateSnow();
-                            True(host.SnowFalling || !Holiday.AnimationsOn, "snowing again");
+                            True(display.Snow != null, "snow again");
                             studio.Close();
                         }
                     }
