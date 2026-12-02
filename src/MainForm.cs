@@ -103,7 +103,7 @@ namespace VClicker
             Loc.SetLanguage(settings.Language);
 
             Text = "V-Clicker";
-            Icon = LoadIcon();
+            Icon = Holiday.LoadIcon(Holiday.Active(settings));
             AutoScaleMode = AutoScaleMode.None; // pixel metrics are scaled by Theme.Dp() instead
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -309,10 +309,7 @@ namespace VClicker
 
         private Control BuildHeader()
         {
-            Image logo;
-            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon-256.png"))
-            using (var decoded = new Bitmap(stream))
-                logo = new Bitmap(decoded); // GDI+ needs the source stream open for the life of a stream-backed Bitmap
+            Image logo = Holiday.LoadLogo(Holiday.Active(settings));
             Disposed += delegate { logo.Dispose(); };
 
             var header = Table("auto", "100%", "auto", "auto");
@@ -905,12 +902,6 @@ namespace VClicker
                 }
                 finally { Native.DestroyIcon(handle); }
             }
-        }
-
-        private static Icon LoadIcon()
-        {
-            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.ico"))
-                return new Icon(stream);
         }
 
         // ------------------------------------------------------------------ settings <-> UI

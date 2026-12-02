@@ -137,6 +137,8 @@ namespace VClicker
             ["opt.top"] = new[] { "Sempre no topo", "Always on top" },
             ["opt.tray"] = new[] { "Minimizar para a bandeja", "Minimize to tray" },
             ["opt.sounds"] = new[] { "Avisos sonoros", "Sound cues" },
+            ["opt.holiday"] = new[] { "Tema natalino", "Holiday theme" },
+            ["holiday.greeting"] = new[] { "Boas festas! Um abraço da Vemryx.", "Happy holidays from Vemryx!" },
             ["opt.hud"] = new[] { "Indicador na tela", "On-screen indicator" },
             ["opt.hud.tip"] = new[] { "Um pequeno indicador de estado no canto da tela, por cima do jogo. Não recebe cliques nem foco.", "A small status indicator in a screen corner, over the game. It never takes clicks or focus." },
             ["admin.on"] = new[] { "Administrador", "Administrator" },

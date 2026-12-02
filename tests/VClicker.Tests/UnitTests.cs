@@ -24,6 +24,7 @@ namespace VClicker.Tests
             ProfileTests.Run();
             AdaptiveTests.Run();
             SupportTests.Run();
+            HolidayTests.Run();
         }
 
         // ------------------------------------------------------------------ hotkeys

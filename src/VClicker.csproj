@@ -17,7 +17,8 @@
     <Company>Vemryx</Company>
     <Copyright>Copyright (c) 2026 marquezinii</Copyright>
 
-    <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
+    <!-- Christmas Edition 2026: the .exe wears the hat until the January release puts ..\assets\icon.ico back. -->
+    <ApplicationIcon>..\assets\holiday\icon-natal.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
     <!-- Single self-contained .exe: no .config file, no PDB, nothing to install. -->
@@ -32,6 +33,11 @@
   <ItemGroup>
     <EmbeddedResource Include="..\assets\icon.ico" LogicalName="icon.ico" />
     <EmbeddedResource Include="..\assets\icon-256.png" LogicalName="icon-256.png" />
+    <!-- Christmas Edition 2026 (src/Holiday.cs, assets/holiday): removed in January 2027. -->
+    <EmbeddedResource Include="..\assets\holiday\icon-natal.ico" LogicalName="icon-natal.ico" />
+    <EmbeddedResource Include="..\assets\holiday\icon-natal-256.png" LogicalName="icon-natal-256.png" />
+    <EmbeddedResource Include="..\assets\holiday\bell-start.wav" LogicalName="bell-start.wav" />
+    <EmbeddedResource Include="..\assets\holiday\bell-stop.wav" LogicalName="bell-stop.wav" />
     <!-- The static Pix QR code (made by assets/pix/make-pix-qr.py): no QR encoder in the app. -->
     <EmbeddedResource Include="..\assets\pix\pix-qr.png" LogicalName="pix-qr.png" />
     <InternalsVisibleTo Include="V-Clicker.Tests" />
