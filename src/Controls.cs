@@ -1281,7 +1281,14 @@ namespace VClicker
     /// <summary>Draws the app icon at the exact pixel size with high-quality scaling.</summary>
     internal sealed class LogoBox : Control
     {
-        private readonly Image image;
+        private Image image;
+
+        /// <summary>The picture; the caller owns it (and disposes the one it replaces).</summary>
+        public Image Image
+        {
+            get => image;
+            set { image = value; Invalidate(); }
+        }
 
         public LogoBox(Image image)
         {

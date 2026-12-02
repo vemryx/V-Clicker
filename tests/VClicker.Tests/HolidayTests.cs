@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Windows.Forms;
 using static VClicker.Tests.Program;
 
 namespace VClicker.Tests
@@ -19,8 +20,62 @@ namespace VClicker.Tests
             finally { Holiday.Clock = saved; }
         }
 
+        /// <summary>A main window off screen, on a throwaway settings file, at <paramref name="now"/>.</summary>
+        internal static void WithForm(DateTime now, Action<MainForm, string> body, ClickSettings settings = null)
+        {
+            string ini = Path.Combine(Path.GetTempPath(), "vclicker-holiday-" + Guid.NewGuid().ToString("N") + ".ini");
+            try
+            {
+                (settings ?? new ClickSettings { Language = "en", StartDelaySeconds = 0, Sounds = false }).Save(ini);
+                At(now, () =>
+                {
+                    using (var form = new MainForm(ini, new NullSink()) { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000) })
+                    {
+                        form.Show();
+                        body(form, ini);
+                        form.Engine.Stop();
+                    }
+                });
+            }
+            finally { File.Delete(ini); }
+        }
+
         public static void Run()
         {
+            Test("holiday: in season the window wears the hat and Options offer the switch", () => WithForm(Christmas, (form, ini) =>
+            {
+                True(form.HolidayOn, "on in season");
+                True(form.HolidayCheck.Visible && form.HolidayCheck.Checked, "the switch is shown, ticked");
+                Equal(Loc.T("opt.holiday"), form.HolidayCheck.Text, "label");
+            }, new ClickSettings { Language = "en", Advanced = true }));
+
+            Test("holiday: out of season nothing changes and the switch is hidden", () => WithForm(new DateTime(2026, 10, 1), (form, ini) =>
+            {
+                True(!form.HolidayOn, "off out of season");
+                True(!form.HolidayCheck.Visible, "no switch out of season");
+            }, new ClickSettings { Language = "en", Advanced = true }));
+
+            Test("holiday: unticking the switch puts the normal icon back at once", () => WithForm(Christmas, (form, ini) =>
+            {
+                Icon hat = form.Icon;
+                form.HolidayCheck.Checked = false;
+                True(!form.HolidayOn, "off right away");
+                True(!ReferenceEquals(hat, form.Icon), "the window icon was replaced");
+                Equal(false, ClickSettings.Load(ini).Holiday, "saved");
+                form.HolidayCheck.Checked = true;
+                True(form.HolidayOn, "back on");
+            }, new ClickSettings { Language = "en", Advanced = true }));
+
+            Test("holiday: the theme ends by itself when 6 January passes, without a restart", () =>
+                WithForm(new DateTime(2027, 1, 6, 23, 59, 30), (form, ini) =>
+                {
+                    True(form.HolidayOn, "on at the last minute");
+                    Holiday.Clock = () => new DateTime(2027, 1, 7, 0, 0, 30);
+                    form.CheckSeason();
+                    True(!form.HolidayOn, "off on 7 January");
+                    True(!form.HolidayCheck.Visible, "the switch goes with it");
+                }, new ClickSettings { Language = "en", Advanced = true }));
+
             Test("holiday: the season is 1 Dec 2026 to 6 Jan 2027, both days included", () =>
             {
                 var cases = new[]

@@ -49,7 +49,12 @@ namespace VClicker
         private Label alsoNote;
         private LinkLabel profilesLink, credits;
         private HotkeyBox hkToggle, hkStop, hkCapture;
-        private LedCheck chkTop, chkTray, chkSounds, chkLock, chkHud, chkDev;
+        private LedCheck chkTop, chkTray, chkSounds, chkLock, chkHud, chkDev, chkHoliday;
+        private LogoBox logoMark;
+
+        // Christmas 2026 (Holiday.cs): the state last applied (null = not yet), and when to look at the date again.
+        private bool? holidayApplied;
+        private long nextSeasonCheck;
         private Segmented segLockMode, segHudCorner;
         private Label lockAppLabel;
         private KeyButton lockChoose;
@@ -126,6 +131,7 @@ namespace VClicker
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
             ApplySettingsToUi();
+            CheckSeason();
             ApplyLanguage();
             ApplyLevel();
             ApplyWindowOptions();
@@ -309,13 +315,11 @@ namespace VClicker
 
         private Control BuildHeader()
         {
-            Image logo = Holiday.LoadLogo(Holiday.Active(settings));
-            Disposed += delegate { logo.Dispose(); };
-
             var header = Table("auto", "100%", "auto", "auto");
             header.Margin = Theme.Pad(0, 0, 0, 12);
 
-            var mark = new LogoBox(logo) { Size = Theme.Sz(40, 40), Margin = Theme.Pad(0, 0, 12, 0) };
+            var mark = logoMark = new LogoBox(Holiday.LoadLogo(Holiday.Active(settings))) { Size = Theme.Sz(40, 40), Margin = Theme.Pad(0, 0, 12, 0) };
+            Disposed += delegate { mark.Image.Dispose(); };
 
             var titles = Table("100%");
             titles.Anchor = AnchorStyles.Left;
@@ -770,11 +774,13 @@ namespace VClicker
 
             chkDev = Check("opt.dev");
             Localize(() => tips.SetToolTip(chkDev, Loc.T("opt.dev.tip")));
+            chkHoliday = Check("opt.holiday"); // Christmas 2026 only (Holiday.cs): hidden out of season
 
             Row(body, chkTop, chkSounds);
             FullRow(body, chkTray);
             Row(body, chkHud, segHudCorner);
             FullRow(body, chkDev);
+            FullRow(body, chkHoliday);
             FullRow(column, body);
         }
 
@@ -878,6 +884,48 @@ namespace VClicker
             tray.MouseClick += (sender, e) => { if (e.Button == MouseButtons.Left) ShowFromTray(); };
         }
 
+        // ------------------------------------------------------------------ Christmas 2026 (Holiday.cs)
+
+        /// <summary>Whether the Christmas theme is on right now (as last applied).</summary>
+        internal bool HolidayOn => holidayApplied == true;
+
+        internal LedCheck HolidayCheck => chkHoliday;
+
+        /// <summary>Looks at the date again; the theme ends by itself on 7 January even with the window open.</summary>
+        internal void CheckSeason()
+        {
+            nextSeasonCheck = Stopwatch.GetTimestamp() + 60 * Stopwatch.Frequency;
+            ApplyHoliday();
+        }
+
+        /// <summary>
+        /// Puts the theme on or takes it off when the season or the switch changed: the window, taskbar, tray and
+        /// Studio icons and the header logo. The switch is only offered in season.
+        /// </summary>
+        private void ApplyHoliday()
+        {
+            chkHoliday.Visible = Holiday.InSeason;
+            bool on = Holiday.Active(settings);
+            if (holidayApplied == on) return;
+            bool first = holidayApplied == null;
+            holidayApplied = on;
+            if (first) return; // the constructor already loaded the right icon and logo
+
+            Icon oldIcon = Icon, oldClicking = trayClicking, oldPaused = trayPaused;
+            Image oldLogo = logoMark.Image;
+            Icon = Holiday.LoadIcon(on);
+            trayClicking = WithDot(Icon, Theme.Success);
+            trayPaused = WithDot(Icon, Theme.Warning);
+            tray.Icon = Icon;
+            if (studio != null && !studio.IsDisposed) studio.Icon = Icon;
+            logoMark.Image = Holiday.LoadLogo(on);
+            oldIcon.Dispose();
+            oldClicking.Dispose();
+            oldPaused.Dispose();
+            oldLogo.Dispose();
+            UpdateTray(engine.Phase);
+        }
+
         /// <summary>The app icon at tray size with a colored status dot in the corner.</summary>
         internal static Icon WithDot(Icon source, Color color)
         {
@@ -929,6 +977,7 @@ namespace VClicker
             chkTop.Checked = settings.AlwaysOnTop;
             chkTray.Checked = settings.MinimizeToTray;
             chkSounds.Checked = settings.Sounds;
+            chkHoliday.Checked = settings.Holiday;
             segLanguage.SetSelectedSilently(Loc.Current == "pt" ? 0 : 1);
             chkLock.Checked = settings.WindowLock;
             segLockMode.SetSelectedSilently(settings.LockStopOnFocusLoss ? 1 : 0);
@@ -1004,6 +1053,7 @@ namespace VClicker
             settings.AlwaysOnTop = chkTop.Checked;
             settings.MinimizeToTray = chkTray.Checked;
             settings.Sounds = chkSounds.Checked;
+            settings.Holiday = chkHoliday.Checked;
             // LockExe / LockName are only changed by the app picker.
             settings.WindowLock = chkLock.Checked;
             settings.LockStopOnFocusLoss = segLockMode.SelectedIndex == 1;
@@ -1032,6 +1082,7 @@ namespace VClicker
             ApplyWindowOptions();
             UpdateStartButton();
             UpdateAlsoNote();
+            ApplyHoliday();
         }
 
         private void OnIntervalFieldChanged(object sender, EventArgs e)
@@ -1666,6 +1717,7 @@ namespace VClicker
             UpdateHud(phase);
 
             if (noticeExpires != 0 && now > noticeExpires) ShowHint();
+            if (now > nextSeasonCheck) CheckSeason();
         }
 
         private string PausedText(bool brief = false) =>
